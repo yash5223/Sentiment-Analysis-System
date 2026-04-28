@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentimentAI — Text Mood Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #13161e;
+      --surface2: #1a1e28;
+      --border: #252a38;
+      --text: #e8eaf2;
+      --muted: #5a607a;
+      --accent: #7c6af7;
+      --accent2: #a78bfa;
+      --pos: #34d399;
+      --pos-bg: #052e1e;
+      --neg: #f87171;
+      --neg-bg: #2e0505;
+      --neu: #60a5fa;
+      --neu-bg: #051e2e;
+      --gold: #fbbf24;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background:
+        radial-gradient(ellipse at 20% 20%, rgba(124,106,247,0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(167,139,250,0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 60% 20%, rgba(52,211,153,0.04) 0%, transparent 40%);
+      animation: drift 20s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes drift {
+      0% { transform: translate(0,0) rotate(0deg); }
+      100% { transform: translate(2%,2%) rotate(1deg); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* HEADER */
+    header {
+      text-align: center;
+      margin-bottom: 52px;
+      animation: fadeDown 0.7s ease both;
+    }
+
+    @keyframes fadeDown {
+      from { opacity:0; transform:translateY(-20px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(124,106,247,0.2), rgba(167,139,250,0.1));
+      border: 1px solid rgba(124,106,247,0.3);
+      border-radius: 50px;
+      padding: 6px 16px 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent2);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .logo-badge .dot {
+      width: 7px; height: 7px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s ease infinite;
+    }
+
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      font-weight: 400;
+      line-height: 1.1;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--accent2);
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      font-weight: 300;
+      letter-spacing: 0.02em;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 28px;
+      animation: fadeUp 0.7s 0.1s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(20px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13.5px;
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.02em;
+    }
+
+    .tab-btn.active {
+      background: var(--surface2);
+      color: var(--text);
+      box-shadow: 0 1px 6px rgba(0,0,0,0.3);
+    }
+
+    /* PANELS */
+    .panel { display: none; animation: fadeUp 0.4s ease both; }
+    .panel.active { display: block; }
+
+    /* CARD */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 300;
+      line-height: 1.65;
+      padding: 14px 16px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .char-count {
+      text-align: right;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    /* EXAMPLES */
+    .examples {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .ex-chip {
+      font-size: 11.5px;
+      padding: 5px 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 400;
+    }
+
+    .ex-chip:hover { border-color: var(--accent); color: var(--accent2); }
+
+    /* BUTTON */
+    .btn-analyze {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, var(--accent), #9b87f5);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.25s;
+      position: relative;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .btn-analyze::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgba(255,255,255,0.1), transparent);
+    }
+
+    .btn-analyze:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,106,247,0.35); }
+    .btn-analyze:active { transform: translateY(0); }
+    .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* SPINNER */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RESULT */
+    #result { display: none; }
+    #result.show { display: block; animation: fadeUp 0.5s ease both; }
+
+    .sentiment-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sentiment-hero.positive { border-color: rgba(52,211,153,0.3); background: linear-gradient(135deg, var(--surface), rgba(52,211,153,0.04)); }
+    .sentiment-hero.negative { border-color: rgba(248,113,113,0.3); background: linear-gradient(135deg, var(--surface), rgba(248,113,113,0.04)); }
+    .sentiment-hero.neutral  { border-color: rgba(96,165,250,0.3); background: linear-gradient(135deg, var(--surface), rgba(96,165,250,0.04)); }
+
+    .sentiment-emoji { font-size: 56px; display: block; margin-bottom: 12px; animation: pop 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
+    @keyframes pop { from{transform:scale(0)} to{transform:scale(1)} }
+
+    .sentiment-label {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.4rem;
+      font-weight: 400;
+      margin-bottom: 6px;
+    }
+
+    .sentiment-label.positive { color: var(--pos); }
+    .sentiment-label.negative { color: var(--neg); }
+    .sentiment-label.neutral  { color: var(--neu); }
+
+    .sentiment-score {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .confidence-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .confidence-badge.High { background: rgba(251,191,36,0.15); color: var(--gold); border: 1px solid rgba(251,191,36,0.3); }
+    .confidence-badge.Medium { background: rgba(124,106,247,0.15); color: var(--accent2); border: 1px solid rgba(124,106,247,0.3); }
+    .confidence-badge.Low { background: rgba(90,96,122,0.2); color: var(--muted); border: 1px solid var(--border); }
+
+    /* SCORE BAR */
+    .score-bar-wrap { margin: 20px 0 0; }
+    .score-bar-track {
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      width: 50%;
+      transition: width 0.8s cubic-bezier(0.34,1.2,0.64,1), background 0.4s;
+      position: absolute;
+    }
+
+    .score-bar-center { position:absolute; left:50%; top:0; width:2px; height:100%; background: var(--border); }
+    .score-bar-labels { display:flex; justify-content:space-between; margin-top:6px; font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; }
+
+    /* STATS GRID */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.8rem;
+      font-weight: 400;
+      color: var(--text);
+      display: block;
+    }
+
+    .stat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+
+    /* BREAKDOWN */
+    .breakdown-bars { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+    .breakdown-row { display: flex; align-items: center; gap: 12px; }
+    .breakdown-label { font-size: 12px; color: var(--muted); width: 60px; text-align: right; flex-shrink: 0; }
+    .breakdown-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+    .breakdown-bar { height: 100%; border-radius: 3px; transition: width 0.7s ease; width: 0; }
+    .breakdown-bar.pos { background: var(--pos); }
+    .breakdown-bar.neg { background: var(--neg); }
+    .breakdown-bar.neu { background: var(--neu); }
+    .breakdown-count { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); width: 24px; }
+
+    /* KEYWORD TAGS */
+    .keyword-section { margin-bottom: 16px; }
+    .keyword-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+    }
+    .keyword-title.pos { color: var(--pos); }
+    .keyword-title.neg { color: var(--neg); }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12.5px;
+      font-family: 'DM Mono', monospace;
+      font-weight: 500;
+    }
+    .tag.pos { background: var(--pos-bg); color: var(--pos); border: 1px solid rgba(52,211,153,0.2); }
+    .tag.neg { background: var(--neg-bg); color: var(--neg); border: 1px solid rgba(248,113,113,0.2); }
+    .tag.empty { color: var(--muted); font-style: italic; font-family: 'DM Sans',sans-serif; font-size:12px; }
+
+    /* BATCH */
+    .batch-add-btn {
+      padding: 8px 16px;
+      background: var(--surface2);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      width: 100%;
+      margin-top: 10px;
+      transition: all 0.2s;
+    }
+    .batch-add-btn:hover { border-color: var(--accent); color: var(--accent2); }
+
+    .batch-item { position: relative; margin-bottom: 10px; }
+    .batch-remove {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+    .batch-remove:hover { color: var(--neg); }
+
+    .batch-results { margin-top: 20px; }
+    .batch-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .batch-result-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      animation: fadeUp 0.4s ease both;
+    }
+    .batch-emoji { font-size: 24px; }
+    .batch-text-preview { flex: 1; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .batch-label { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px; flex-shrink: 0; }
+    .batch-label.Positive { background: var(--pos-bg); color: var(--pos); }
+    .batch-label.Negative { background: var(--neg-bg); color: var(--neg); }
+    .batch-label.Neutral  { background: var(--neu-bg); color: var(--neu); }
+    .batch-score { font-family: 'DM Mono',monospace; font-size: 11px; color: var(--muted); flex-shrink:0; }
+
+    /* ERROR */
+    .error-msg {
+      background: rgba(248,113,113,0.08);
+      border: 1px solid rgba(248,113,113,0.3);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--neg);
+      font-size: 14px;
+      margin-top: 12px;
+    }
+
+    /* API NOTICE */
+    .api-notice {
+      margin-top: 40px;
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .api-notice code {
+      font-family: 'DM Mono', monospace;
+      background: var(--surface2);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--accent2);
+      font-size: 11.5px;
+    }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      margin-top: 48px;
+      font-size: 12px;
+      color: var(--muted);
+      opacity: 0.6;
+    }
+
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(3,1fr); }
+      .batch-summary { grid-template-columns: repeat(2,1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo-badge"><span class="dot"></span>Live Analysis</div>
+    <h1>Decode the <em>Mood</em><br>of Any Text</h1>
+    <p class="subtitle">DSBDA MINI PROJECT BY PRIYADARSHANI KONDE</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('single', this)">Single Text</button>
+    <button class="tab-btn" onclick="switchTab('batch', this)">Batch Mode</button>
+  </div>
+
+  <!-- SINGLE PANEL -->
+  <div class="panel active" id="panel-single">
+    <div class="card">
+      <div class="card-label">Your Text</div>
+      <textarea id="text-input" placeholder="Type or paste your text here — a review, tweet, message, article..." maxlength="5000" oninput="updateCharCount()"></textarea>
+      <div class="char-count"><span id="char-count">0</span> / 5000</div>
+      <div class="examples">
+        <span class="ex-chip" onclick="setExample(0)">✨ Positive review</span>
+        <span class="ex-chip" onclick="setExample(1)">😤 Negative feedback</span>
+        <span class="ex-chip" onclick="setExample(2)">🤔 Mixed opinion</span>
+        <span class="ex-chip" onclick="setExample(3)">😐 Neutral text</span>
+      </div>
+    </div>
+    <button class="btn-analyze" id="analyze-btn" onclick="analyzeText()">Analyze Sentiment</button>
+    <div id="error-single"></div>
+
+    <!-- RESULT -->
+    <div id="result">
+      <div style="height:20px"></div>
+      <div class="sentiment-hero" id="hero">
+        <span class="sentiment-emoji" id="res-emoji"></span>
+        <div class="sentiment-label" id="res-label"></div>
+        <div class="sentiment-score" id="res-score"></div>
+        <span class="confidence-badge" id="res-confidence"></span>
+        <div class="score-bar-wrap">
+          <div class="score-bar-track">
+            <div class="score-bar-center"></div>
+            <div class="score-bar-fill" id="score-bar"></div>
+          </div>
+          <div class="score-bar-labels"><span>Very Negative</span><span>Neutral</span><span>Very Positive</span></div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-num" id="res-words">—</span>
+          <div class="stat-lbl">Words</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num" id="res-sentences">—</span>
+          <div class="stat-lbl">Sentences</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num" id="res-sentiment-words">—</span>
+          <div class="stat-lbl">Sentiment Words</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Sentiment Word Breakdown</div>
+        <div class="breakdown-bars">
+          <div class="breakdown-row">
+            <div class="breakdown-label" style="color:var(--pos)">Positive</div>
+            <div class="breakdown-track"><div class="breakdown-bar pos" id="bar-pos"></div></div>
+            <div class="breakdown-count" id="cnt-pos">0</div>
+          </div>
+          <div class="breakdown-row">
+            <div class="breakdown-label" style="color:var(--neg)">Negative</div>
+            <div class="breakdown-track"><div class="breakdown-bar neg" id="bar-neg"></div></div>
+            <div class="breakdown-count" id="cnt-neg">0</div>
+          </div>
+          <div class="breakdown-row">
+            <div class="breakdown-label" style="color:var(--neu)">Neutral</div>
+            <div class="breakdown-track"><div class="breakdown-bar neu" id="bar-neu"></div></div>
+            <div class="breakdown-count" id="cnt-neu">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="keyword-section">
+          <div class="keyword-title pos">▲ Key Positive Words</div>
+          <div class="tags" id="tags-pos"></div>
+        </div>
+        <div style="height:16px"></div>
+        <div class="keyword-section">
+          <div class="keyword-title neg">▼ Key Negative Words</div>
+          <div class="tags" id="tags-neg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH PANEL -->
+  <div class="panel" id="panel-batch">
+    <div class="card">
+      <div class="card-label">Texts to Analyze</div>
+      <div id="batch-inputs">
+        <div class="batch-item">
+          <textarea class="batch-ta" placeholder="Enter text #1..." style="min-height:80px"></textarea>
+        </div>
+        <div class="batch-item">
+          <textarea class="batch-ta" placeholder="Enter text #2..." style="min-height:80px"></textarea>
+        </div>
+      </div>
+      <button class="batch-add-btn" onclick="addBatchItem()">+ Add Another Text</button>
+    </div>
+    <button class="btn-analyze" id="batch-btn" onclick="analyzeBatch()">Analyze All Texts</button>
+    <div id="error-batch"></div>
+    <div class="batch-results" id="batch-results"></div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:5000';
+
+  const EXAMPLES = [
+    "This product is absolutely amazing! I love everything about it. The quality is outstanding and the customer service was incredibly helpful and friendly. Highly recommend!",
+    "Terrible experience. The product broke after just two days, customer support was completely useless and rude. Total waste of money. I'm extremely disappointed and frustrated.",
+    "The product is decent but not perfect. Some features are really great and innovative, but others feel outdated and confusing. It's okay for the price, but I expected better quality.",
+    "The package arrived on Tuesday. It contains the items listed in the order summary. The dimensions match what was described on the website."
+  ];
+
+  function setExample(i) {
+    document.getElementById('text-input').value = EXAMPLES[i];
+    updateCharCount();
+  }
+
+  function updateCharCount() {
+    const len = document.getElementById('text-input').value.length;
+    document.getElementById('char-count').textContent = len;
+  }
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + tab).classList.add('active');
+  }
+
+  function setLoading(id, loading) {
+    const btn = document.getElementById(id);
+    if (loading) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Analyzing…';
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = id === 'analyze-btn' ? 'Analyze Sentiment' : 'Analyze All Texts';
+    }
+  }
+
+  async function analyzeText() {
+    const text = document.getElementById('text-input').value.trim();
+    if (!text) return;
+
+    setLoading('analyze-btn', true);
+    document.getElementById('error-single').innerHTML = '';
+    document.getElementById('result').classList.remove('show');
+
+    try {
+      const res = await fetch(API + '/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+      renderResult(data);
+
+    } catch(e) {
+      document.getElementById('error-single').innerHTML =
+        `<div class="error-msg">⚠️ ${e.message.includes('fetch') ? 'Could not connect to backend. Make sure <code>python app.py</code> is running on port 5000.' : e.message}</div>`;
+    } finally {
+      setLoading('analyze-btn', false);
+    }
+  }
+
+  function renderResult(d) {
+    const result = document.getElementById('result');
+    const hero = document.getElementById('hero');
+
+    document.getElementById('res-emoji').textContent = d.emoji;
+    document.getElementById('res-label').textContent = d.sentiment;
+    document.getElementById('res-score').textContent = `Score: ${d.score > 0 ? '+' : ''}${d.score}`;
+    
+    const confEl = document.getElementById('res-confidence');
+    confEl.textContent = d.confidence + ' Confidence';
+    confEl.className = `confidence-badge ${d.confidence}`;
+
+    hero.className = `sentiment-hero ${d.color}`;
+    document.getElementById('res-label').className = `sentiment-label ${d.color}`;
+
+    // Score bar
+    const bar = document.getElementById('score-bar');
+    const pct = ((d.score + 1) / 2) * 100;
+    bar.style.left = d.score >= 0 ? '50%' : `${pct}%`;
+    bar.style.width = `${Math.abs(d.score) * 50}%`;
+    bar.style.background = d.color === 'positive' ? 'var(--pos)' : d.color === 'negative' ? 'var(--neg)' : 'var(--neu)';
+
+    // Stats
+    document.getElementById('res-words').textContent = d.word_count;
+    document.getElementById('res-sentences').textContent = d.sentence_count;
+    const sw = d.sentiment_breakdown.positive_words + d.sentiment_breakdown.negative_words;
+    document.getElementById('res-sentiment-words').textContent = sw;
+
+    // Breakdown bars
+    const total = sw + d.sentiment_breakdown.neutral_words || 1;
+    setTimeout(() => {
+      document.getElementById('bar-pos').style.width = (d.sentiment_breakdown.positive_words / total * 100) + '%';
+      document.getElementById('bar-neg').style.width = (d.sentiment_breakdown.negative_words / total * 100) + '%';
+      document.getElementById('bar-neu').style.width = (d.sentiment_breakdown.neutral_words / total * 100) + '%';
+    }, 100);
+    document.getElementById('cnt-pos').textContent = d.sentiment_breakdown.positive_words;
+    document.getElementById('cnt-neg').textContent = d.sentiment_breakdown.negative_words;
+    document.getElementById('cnt-neu').textContent = d.sentiment_breakdown.neutral_words;
+
+    // Tags
+    const posDiv = document.getElementById('tags-pos');
+    const negDiv = document.getElementById('tags-neg');
+    posDiv.innerHTML = d.key_positive_words.length
+      ? d.key_positive_words.map(w => `<span class="tag pos">${w}</span>`).join('')
+      : '<span class="tag empty">None detected</span>';
+    negDiv.innerHTML = d.key_negative_words.length
+      ? d.key_negative_words.map(w => `<span class="tag neg">${w}</span>`).join('')
+      : '<span class="tag empty">None detected</span>';
+
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function addBatchItem() {
+    const container = document.getElementById('batch-inputs');
+    const count = container.querySelectorAll('.batch-item').length + 1;
+    if (count > 10) return;
+    const div = document.createElement('div');
+    div.className = 'batch-item';
+    div.innerHTML = `
+      <button class="batch-remove" onclick="this.parentElement.remove()" title="Remove">×</button>
+      <textarea class="batch-ta" placeholder="Enter text #${count}..." style="min-height:80px"></textarea>
+    `;
+    container.appendChild(div);
+  }
+
+  async function analyzeBatch() {
+    const textareas = document.querySelectorAll('.batch-ta');
+    const texts = Array.from(textareas).map(t => t.value.trim()).filter(t => t);
+    if (!texts.length) return;
+
+    setLoading('batch-btn', true);
+    document.getElementById('error-batch').innerHTML = '';
+    document.getElementById('batch-results').innerHTML = '';
+
+    try {
+      const res = await fetch(API + '/analyze-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      renderBatch(data);
+    } catch(e) {
+      document.getElementById('error-batch').innerHTML =
+        `<div class="error-msg">⚠️ ${e.message.includes('fetch') ? 'Could not connect to backend. Make sure <code>python app.py</code> is running.' : e.message}</div>`;
+    } finally {
+      setLoading('batch-btn', false);
+    }
+  }
+
+  function renderBatch(data) {
+    const s = data.summary;
+    const sentimentColor = s.average_score >= 0.15 ? 'var(--pos)' : s.average_score <= -0.15 ? 'var(--neg)' : 'var(--neu)';
+    
+    let html = `
+      <div class="batch-summary">
+        <div class="stat-card"><span class="stat-num">${s.total}</span><div class="stat-lbl">Total</div></div>
+        <div class="stat-card"><span class="stat-num" style="color:var(--pos)">${s.positive}</span><div class="stat-lbl">Positive</div></div>
+        <div class="stat-card"><span class="stat-num" style="color:var(--neg)">${s.negative}</span><div class="stat-lbl">Negative</div></div>
+        <div class="stat-card"><span class="stat-num" style="color:${sentimentColor}">${s.average_score > 0 ? '+' : ''}${s.average_score}</span><div class="stat-lbl">Avg Score</div></div>
+      </div>
+    `;
+
+    data.results.forEach((r, i) => {
+      html += `
+        <div class="batch-result-row" style="animation-delay:${i * 0.07}s">
+          <div class="batch-emoji">${r.emoji}</div>
+          <div class="batch-text-preview">${r.text}</div>
+          <span class="batch-label ${r.sentiment}">${r.sentiment}</span>
+          <div class="batch-score">${r.score > 0 ? '+' : ''}${r.score}</div>
+        </div>
+      `;
+    });
+
+    document.getElementById('batch-results').innerHTML = html;
+  }
+</script>
+</body>
+</html>
